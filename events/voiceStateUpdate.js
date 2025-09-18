@@ -1,6 +1,6 @@
 const { EmbedBuilder } = require("discord.js");
 const UserXP = require("../models/UserXP");
-const addXP = require("../utils/addXp");
+const addXP = require("../utils/addXP");
 const addLog = require("../utils/addLog");
 const GuildConfig = require("../models/GuildConfig");
 
