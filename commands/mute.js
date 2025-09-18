@@ -1,4 +1,5 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+const addLog = require('../utils/addLog'); // 🔥 Import du système de log
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -10,12 +11,12 @@ module.exports = {
       option.setName('raison').setDescription('✍️ Raison du mute').setRequired(false))
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
 
-  async execute(interaction) {
+  async execute(interaction, client) {
     const member = interaction.options.getMember('membre');
-    let reason = interaction.options.getString('raison') || 'Aucune raison fournie';
+    const reason = interaction.options.getString('raison') || 'Aucune raison fournie';
 
-    if (!member.moderatable) {
-      return interaction.reply({ content: '❌ Je ne peux pas mute ce membre.', ephemeral: false });
+    if (!member || !member.moderatable) {
+      return interaction.reply({ content: '❌ Je ne peux pas mute ce membre.', ephemeral: true });
     }
 
     let mutedRole = interaction.guild.roles.cache.find(r => r.name === 'Muted');
@@ -36,7 +37,7 @@ module.exports = {
         });
       } catch (err) {
         console.error(err);
-        return interaction.reply({ content: '⚠️ Erreur lors de la création du rôle Muted.', ephemeral: false });
+        return interaction.reply({ content: '⚠️ Erreur lors de la création du rôle Muted.', ephemeral: true });
       }
     }
 
@@ -48,6 +49,20 @@ module.exports = {
       console.log('❗ Impossible d’envoyer un MP au membre.');
     }
 
-    interaction.reply({ content: `✅ ${member} a été mute.\n📄 Raison : **${reason}**` });
+    await interaction.reply({ content: `✅ ${member} a été mute.\n📄 Raison : **${reason}**` });
+
+    // 🔔 Log dans le salon de logs
+    const embed = new EmbedBuilder()
+      .setColor('Grey')
+      .setTitle('🔇 Membre mute')
+      .addFields(
+        { name: '👤 Membre', value: `${member.user.tag} (${member.id})`, inline: true },
+        { name: '🛡️ Modérateur', value: `${interaction.user.tag}`, inline: true },
+        { name: '📝 Raison', value: reason }
+      )
+      .setThumbnail(member.user.displayAvatarURL())
+      .setTimestamp();
+
+    await addLog(interaction.guild.id, client, embed);
   }
 };

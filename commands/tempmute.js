@@ -1,5 +1,6 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const ms = require('ms');
+const addLog = require('../utils/addLog'); // 🔥 Import du système de log
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -13,14 +14,14 @@ module.exports = {
       option.setName('raison').setDescription('✍️ Raison du mute').setRequired(false))
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
 
-  async execute(interaction) {
+  async execute(interaction, client) {
     const member = interaction.options.getMember('membre');
     const durée = interaction.options.getString('durée');
-    let reason = interaction.options.getString('raison') || 'Aucune raison fournie';
+    const reason = interaction.options.getString('raison') || 'Aucune raison fournie';
 
     const durationMs = ms(durée);
     if (!durationMs || isNaN(durationMs)) {
-      return interaction.reply({ content: '❌ Durée invalide.', ephemeral: false });
+      return interaction.reply({ content: '❌ Durée invalide.', ephemeral: true });
     }
 
     let mutedRole = interaction.guild.roles.cache.find(r => r.name === 'Muted');
@@ -41,7 +42,7 @@ module.exports = {
         });
       } catch (err) {
         console.error(err);
-        return interaction.reply({ content: '⚠️ Erreur lors de la création du rôle Muted.', ephemeral: false });
+        return interaction.reply({ content: '⚠️ Erreur lors de la création du rôle Muted.', ephemeral: true });
       }
     }
 
@@ -53,14 +54,43 @@ module.exports = {
       console.log('❗ Impossible d’envoyer un MP au membre.');
     }
 
-    interaction.reply({ content: `✅ ${member} a été mute temporairement pour **${durée}**.\n📄 Raison : **${reason}**` });
+    await interaction.reply({ content: `✅ ${member} a été mute temporairement pour **${durée}**.\n📄 Raison : **${reason}**` });
 
+    // 🔔 Log du mute temporaire
+    const muteEmbed = new EmbedBuilder()
+      .setColor('Grey')
+      .setTitle('⏳ Membre temporairement mute')
+      .addFields(
+        { name: '👤 Membre', value: `${member.user.tag} (${member.id})`, inline: true },
+        { name: '🛡️ Modérateur', value: `${interaction.user.tag}`, inline: true },
+        { name: '⏰ Durée', value: durée, inline: true },
+        { name: '📝 Raison', value: reason }
+      )
+      .setThumbnail(member.user.displayAvatarURL())
+      .setTimestamp();
+
+    await addLog(interaction.guild.id, client, muteEmbed);
+
+    // ⏰ Unmute automatique
     setTimeout(async () => {
       if (member.roles.cache.has(mutedRole.id)) {
         await member.roles.remove(mutedRole, '⏰ Fin du tempmute');
         try {
           await member.send(`🔊 Tu as été **unmute automatiquement** dans **${interaction.guild.name}** après **${durée}**.`);
         } catch {}
+
+        // 🔔 Log du unmute automatique
+        const unmuteEmbed = new EmbedBuilder()
+          .setColor('Green')
+          .setTitle('🔊 Membre unmute automatiquement')
+          .addFields(
+            { name: '👤 Membre', value: `${member.user.tag} (${member.id})`, inline: true },
+            { name: '⏰ Durée écoulée', value: durée }
+          )
+          .setThumbnail(member.user.displayAvatarURL())
+          .setTimestamp();
+
+        await addLog(interaction.guild.id, client, unmuteEmbed);
       }
     }, durationMs);
   }

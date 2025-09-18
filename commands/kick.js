@@ -1,4 +1,5 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+const addLog = require('../utils/addLog'); // 🔥 Import du système de log
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -13,7 +14,8 @@ module.exports = {
         .setDescription('Raison de l\'expulsion')
         .setRequired(false))
     .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers),
-  async execute(interaction) {
+
+  async execute(interaction, client) {
     const member = interaction.options.getUser('membre');
     const raison = interaction.options.getString('raison') || 'Aucune raison fournie';
 
@@ -29,14 +31,26 @@ module.exports = {
 
     try {
       // Envoi MP
-      await member.send(`👢Tu as été expulsé du serveur **${interaction.guild.name}** 📝pour la raison : ${raison}`).catch(() => {});
+      await member.send(`👢 Tu as été expulsé du serveur **${interaction.guild.name}**.\n📝 Raison : ${raison}`).catch(() => {});
 
       // Kick
       await guildMember.kick(raison);
 
-      console.log(`[KICK] ${member.tag} a été expulsé par ${interaction.user.tag} | 📝Raison: ${raison}`);
+      await interaction.reply(`👢 ${member.tag} a été expulsé.\n📝 Raison : ${raison}`);
 
-      await interaction.reply(`👢 ${member.tag} a été expulsé. 📝Raison: ${raison}`);
+      // 🔔 Log dans le salon de logs
+      const embed = new EmbedBuilder()
+        .setColor('Orange')
+        .setTitle('👢 Membre expulsé')
+        .addFields(
+          { name: '👤 Membre', value: `${member.tag} (${member.id})`, inline: true },
+          { name: '🛡️ Modérateur', value: `${interaction.user.tag}`, inline: true },
+          { name: '📝 Raison', value: raison }
+        )
+        .setThumbnail(member.displayAvatarURL())
+        .setTimestamp();
+
+      await addLog(interaction.guild.id, client, embed);
     } catch (error) {
       console.error(error);
       await interaction.reply({ content: "❌ Une erreur est survenue lors de l'expulsion.", ephemeral: true });

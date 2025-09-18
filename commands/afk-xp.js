@@ -1,35 +1,48 @@
 const { SlashCommandBuilder, EmbedBuilder, PermissionsBitField, ChannelType } = require("discord.js");
-const { toggleAfkChannel } = require("../utils/xp");
+const { toggleAfkChannel } = require("../utils/xpMongo");
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("afk-xp")
-    .setDescription("Activer/Désactiver le blocage d’XP pour un salon vocal (toggle)")
+    .setDescription("Activer ou désactiver le blocage d’XP pour un salon vocal")
     .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
-    .addStringOption(o => o.setName("id").setDescription("ID du salon vocal").setRequired(true)),
+    .addChannelOption(option =>
+      option
+        .setName("salon")
+        .setDescription("Salon vocal à bloquer/débloquer pour l’XP")
+        .setRequired(true)
+        .addChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice)
+    ),
+
   async execute(interaction) {
-    if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) {
-      return interaction.reply({ content: "❌ Permission insuffisante (Manage Server).", ephemeral: true });
+    const hasPermission = interaction.member.permissions.has(PermissionsBitField.Flags.ManageGuild);
+    if (!hasPermission) {
+      return interaction.reply({
+        content: "❌ Tu n’as pas la permission `Gérer le serveur` pour utiliser cette commande.",
+        ephemeral: true,
+      });
     }
 
-    const channelId = interaction.options.getString("id");
-    const ch = interaction.guild.channels.cache.get(channelId);
+    const channel = interaction.options.getChannel("salon");
 
-    if (!ch || !(ch.type === ChannelType.GuildVoice || ch.type === ChannelType.GuildStageVoice)) {
-      return interaction.reply({ content: "⚠️ L’ID fourni ne correspond pas à un **salon vocal** de ce serveur.", ephemeral: true });
+    if (!channel || !(channel.type === ChannelType.GuildVoice || channel.type === ChannelType.GuildStageVoice)) {
+      return interaction.reply({
+        content: "⚠️ Le salon sélectionné n’est pas un salon vocal valide.",
+        ephemeral: true,
+      });
     }
 
-    const { added } = toggleAfkChannel(interaction.guild.id, channelId);
+    const { added } = toggleAfkChannel(interaction.guild.id, channel.id);
 
     const embed = new EmbedBuilder()
-      .setColor(0xFEE75C)
-      .setTitle(added ? "🚫 XP bloqué" : "✅ XP rétabli")
+      .setColor(added ? 0xFEE75C : 0x57F287)
+      .setTitle(added ? "🚫 XP désactivé dans ce salon" : "✅ XP réactivé dans ce salon")
       .setDescription(added
-        ? `Les membres **ne gagneront plus d’XP** dans <#${channelId}>.`
-        : `Les membres **peuvent à nouveau gagner de l’XP** dans <#${channelId}>.`)
-      .setFooter({ text: `Salon: ${ch.name}` })
+        ? `Les membres **ne gagneront plus d’XP** dans ${channel}.`
+        : `Les membres **peuvent à nouveau gagner de l’XP** dans ${channel}.`)
+      .setFooter({ text: `Salon : ${channel.name}`, iconURL: interaction.guild.iconURL() })
       .setTimestamp();
 
-    await interaction.reply({ embeds: [embed] });
+    await interaction.reply({ embeds: [embed], ephemeral: false });
   }
 };

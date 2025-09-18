@@ -1,37 +1,40 @@
 const { SlashCommandBuilder, EmbedBuilder, PermissionsBitField } = require("discord.js");
-const { addXP, getLevel, getUserXP } = require("../utils/xp");
+const { addXP, getUserXP, getLevel } = require("../utils/xpMongo");
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("add-xp")
-    .setDescription("Ajouter de l’XP à un membre")
+    .setDescription("Ajoute de l'XP à un utilisateur")
     .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
-    .addUserOption(o => o.setName("membre").setDescription("Membre").setRequired(true))
-    .addIntegerOption(o => o.setName("amount").setDescription("Quantité d’XP").setRequired(true).setMinValue(1)),
+    .addUserOption(option =>
+      option.setName("utilisateur").setDescription("Utilisateur à modifier").setRequired(true)
+    )
+    .addIntegerOption(option =>
+      option.setName("xp").setDescription("Montant d'XP à ajouter").setRequired(true)
+    ),
+
   async execute(interaction) {
-    if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) {
-      return interaction.reply({ content: "❌ Permission insuffisante (Manage Server).", ephemeral: true });
-    }
-
-    const member = interaction.options.getUser("membre");
-    const amount = interaction.options.getInteger("amount");
     const guildId = interaction.guild.id;
+    const target = interaction.options.getUser("utilisateur");
+    const xpAmount = interaction.options.getInteger("xp");
 
-    const newXP = addXP(guildId, member.id, amount);
-    const level = getLevel(newXP);
+    // ✅ Ajout d'XP
+    await addXP(guildId, target.id, xpAmount);
+
+    // ✅ Récupération des données à jour
+    const xp = await getUserXP(guildId, target.id);
+    const level = getLevel(xp);
 
     const embed = new EmbedBuilder()
       .setColor(0x57F287)
-      .setTitle("✅ XP ajouté")
-      .setDescription(`**${amount}** XP ajoutés à **${member.username}**.`)
+      .setTitle(`✨ XP ajouté à ${target.username}`)
       .addFields(
-        { name: "XP total", value: String(newXP), inline: true },
-        { name: "Niveau", value: String(level), inline: true }
+        { name: "XP total", value: `${xp}`, inline: true },
+        { name: "Niveau", value: `${level}`, inline: true }
       )
-      .setThumbnail(member.displayAvatarURL())
-      .setFooter({ text: `Par ${interaction.user.username}` })
+      .setThumbnail(target.displayAvatarURL())
       .setTimestamp();
 
-    await interaction.reply({ embeds: [embed] });
+    await interaction.reply({ embeds: [embed], ephemeral: true });
   }
 };

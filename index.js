@@ -2,6 +2,7 @@ require('dotenv').config();
 const { Client, GatewayIntentBits, Collection, Events, ActivityType } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
+const connectDB = require('./database');
 
 const client = new Client({
   intents: [
@@ -9,55 +10,46 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildVoiceStates // <-- IMPORTANT pour logs vocaux
+    GatewayIntentBits.GuildVoiceStates
   ]
 });
 
 client.commands = new Collection();
+client.addLog = require('./utils/addLog'); // 🔥 Ajout de la fonction de log
 
-// Charger les commandes
-const commandFiles = fs.readdirSync(path.join(__dirname, 'commands')).filter(file => file.endsWith('.js'));
-for (const file of commandFiles) {
-  const command = require(`./commands/${file}`);
-  if (command.data && command.execute) {
-    client.commands.set(command.data.name, command);
-  } else {
-    console.warn(`[WARNING] La commande ${file} est invalide.`);
+// 📦 Chargement des commandes
+const commandDirs = [
+  path.join(__dirname, 'src', 'commands'),
+  path.join(__dirname, 'commands')
+];
+
+for (const dir of commandDirs) {
+  if (fs.existsSync(dir)) {
+    const commandFiles = fs.readdirSync(dir).filter(file => file.endsWith('.js'));
+    for (const file of commandFiles) {
+      const command = require(path.join(dir, file));
+      if (command.data && command.execute) {
+        client.commands.set(command.data.name, command);
+      } else {
+        console.warn(`[WARNING] La commande ${file} est invalide.`);
+      }
+    }
+    break;
   }
 }
 
-require('./events/xp')(client);
-require('./events/voiceXp')(client);
+// 📥 Chargement automatique des events
+const eventsPath = path.join(__dirname, 'events');
+const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith('.js'));
 
+for (const file of eventFiles) {
+  const event = require(path.join(eventsPath, file));
+  if (event.name && typeof event.execute === 'function') {
+    client.on(event.name, (...args) => event.execute(...args, client));
+  }
+}
 
-// Charger les logs
-require('./events/logs')(client);
-
-// Import et branchement des événements guildMemberAdd et guildMemberRemove
-const guildMemberAdd = require('./events/guildMemberAdd');
-const guildMemberRemove = require('./events/guildMemberRemove');
-
-client.on('guildMemberAdd', member => guildMemberAdd.execute(member));
-client.on('guildMemberRemove', member => guildMemberRemove.execute(member));
-
-// Event ticketButtons (si tu as ce fichier)
-require('./events/ticketButtons')(client);
-
-// Quand le bot est prêt
-client.once(Events.ClientReady, () => {
-  console.log(`✅ Connecté en tant que ${client.user.tag}`);
-
-  client.user.setPresence({
-    activities: [{
-      name: 'made by izox___',
-      type: ActivityType.Streaming,
-      url: 'https://twitch.tv/izox'
-    }],
-    status: 'online'
-  });
-});
-
-// Slash commands
+// ⚡ Gestion des commandes slash
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
 
@@ -72,41 +64,5 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-// Auto-replies
-const autoReplies = {
-  tg: 'Toi tg.',
-  ftg: 'Je vais t\'attraper.',
-  chocolatine: 'Pain au chocolat la putain de ta race !',
-  fdp: 'Je prends ta mère pour 10 balles.',
-  yo: 'Yo mec.',
-  uwu: 'Alors non, on ban des gens pour moins que ça 🤡.',
-  feur: 'Ferme-là ! T’es insupportable à la fin ! 😠',
-  stiti: '**Roh ta gueule** !',
-  pardon: 'Tu vois que tu peux être poli.',
-  'excuse moi': 'T’inquiète pas, t’es pardonné :)'
-};
-
-client.on('messageCreate', async message => {
-  if (message.author.bot || !message.guild) return;
-
-  const content = message.content.toLowerCase().trim();
-
-  const sortedKeys = Object.keys(autoReplies).sort((a, b) => b.length - a.length);
-
-  for (const key of sortedKeys) {
-    if (key.includes(' ')) {
-      if (content.includes(key)) {
-        await message.reply(autoReplies[key]);
-        break;
-      }
-    } else {
-      const words = content.split(/\s+/);
-      if (words.includes(key)) {
-        await message.reply(autoReplies[key]);
-        break;
-      }
-    }
-  }
-});
-
+connectDB();
 client.login(process.env.TOKEN);

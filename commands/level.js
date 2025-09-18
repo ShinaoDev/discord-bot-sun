@@ -1,29 +1,29 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
-const { getUserXP, getLevel } = require("../utils/xp");
+const { getUserXP, getLevel } = require("../utils/xpMongo");
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("level")
-    .setDescription("Voir ton niveau ou celui d’un autre membre")
-    .addUserOption(o => o.setName("membre").setDescription("Choisir un membre")),
-  async execute(interaction) {
-    const target = interaction.options.getUser("membre") || interaction.user;
-    const guildId = interaction.guild.id;
+    .setDescription("Affiche ton niveau et ton XP actuel"),
 
-    const xp = getUserXP(guildId, target.id);
+  async execute(interaction) {
+    const guildId = interaction.guild.id;
+    const userId = interaction.user.id;
+
+    // ✅ On attend la promesse
+    const xp = await getUserXP(guildId, userId);
     const level = getLevel(xp);
 
     const embed = new EmbedBuilder()
       .setColor(0x5865F2)
-      .setAuthor({ name: `Statistiques de ${target.username}`, iconURL: target.displayAvatarURL() })
-      .setDescription([
-        `**Niveau :** ${level}`,
-        `**XP :** ${xp}`,
-      ].join("\n"))
-      .setThumbnail(target.displayAvatarURL())
-      .setFooter({ text: `Serveur: ${interaction.guild.name}` })
+      .setTitle(`📊 Niveau de ${interaction.user.username}`)
+      .addFields(
+        { name: "XP", value: `${xp}`, inline: true },
+        { name: "Niveau", value: `${level}`, inline: true }
+      )
+      .setThumbnail(interaction.user.displayAvatarURL())
       .setTimestamp();
 
-    await interaction.reply({ embeds: [embed] });
+    await interaction.reply({ embeds: [embed], ephemeral: false });
   }
 };
