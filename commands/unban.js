@@ -1,10 +1,10 @@
 const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder } = require('discord.js');
-const addLog = require('../utils/addLog'); // 🔥 Import du système de log
+const addLog = require('../utils/addLog');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('unban')
-    .setDescription("Débannir un utilisateur avec son ID")
+    .setDescription("🔓 Débannir un utilisateur avec son ID")
     .addStringOption(option =>
       option.setName('userid')
         .setDescription("L'ID de l'utilisateur à débannir")
@@ -15,11 +15,13 @@ module.exports = {
         .setDescription("Raison du débannissement")
         .setRequired(false)
     ),
+    // ❌ Pas de .setDefaultMemberPermissions → visible pour tous
 
   async execute(interaction, client) {
+    // 🔐 Vérification manuelle des permissions
     if (!interaction.member.permissions.has(PermissionsBitField.Flags.BanMembers)) {
-      return await interaction.reply({
-        content: '❌ Tu n’as pas la permission de débannir des membres.',
+      return interaction.reply({
+        content: '🚫 Tu n’as pas la permission de débannir des membres.',
         ephemeral: true
       });
     }
@@ -30,7 +32,7 @@ module.exports = {
     try {
       const user = await interaction.guild.bans.fetch(userId);
       if (!user) {
-        return await interaction.reply({
+        return interaction.reply({
           content: '❌ Cet utilisateur n’est pas banni.',
           ephemeral: true
         });
@@ -38,9 +40,11 @@ module.exports = {
 
       await interaction.guild.members.unban(userId, reason);
 
-      await interaction.reply(`✅ <@${userId}> a été débanni avec succès.\n📝 Raison : ${reason}`);
+      await interaction.reply({
+        content: `✅ <@${userId}> a été débanni avec succès.\n📝 Raison : ${reason}`,
+        ephemeral: false
+      });
 
-      // 🔔 Log dans le salon de logs
       const embed = new EmbedBuilder()
         .setColor('Green')
         .setTitle('🔓 Membre débanni')
@@ -54,9 +58,9 @@ module.exports = {
 
       await addLog(interaction.guild.id, client, embed);
     } catch (err) {
-      console.error(err);
+      console.error('Erreur lors du débannissement :', err);
       await interaction.reply({
-        content: '❌ Une erreur est survenue. Assure-toi que l\'ID est correct.',
+        content: '❌ Une erreur est survenue. Assure-toi que l\'ID est correct et que l’utilisateur est bien banni.',
         ephemeral: true
       });
     }

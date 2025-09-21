@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
-const addLog = require('../utils/addLog'); // 🔥 Import du système de log
+const addLog = require('../utils/addLog');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -8,10 +8,18 @@ module.exports = {
     .addUserOption(option => 
       option.setName('membre').setDescription('👤 Membre à unmute').setRequired(true))
     .addStringOption(option =>
-      option.setName('raison').setDescription('✍️ Raison du unmute').setRequired(false))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
+      option.setName('raison').setDescription('✍️ Raison du unmute').setRequired(false)),
+    // ❌ PAS de .setDefaultMemberPermissions()
 
   async execute(interaction, client) {
+    // 🔐 Vérifie si l'utilisateur a ModerateMembers
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ModerateMembers)) {
+      return interaction.reply({
+        content: '❌ Tu n’as pas la permission d’utiliser cette commande.',
+        ephemeral: true
+      });
+    }
+
     const member = interaction.options.getMember('membre');
     const reason = interaction.options.getString('raison') || 'Aucune raison fournie';
 

@@ -1,55 +1,65 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { REST, Routes, Client, GatewayIntentBits } = require('discord.js');
+const { REST, Routes } = require('discord.js');
 
 const TOKEN = process.env.TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
 
-const rest = new REST({ version: '10' }).setToken(TOKEN);
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+if (!TOKEN || !CLIENT_ID) {
+  console.error('❌ TOKEN ou CLIENT_ID manquant dans .env');
+  process.exit(1);
+}
 
-// 📦 Charge toutes les commandes valides
+const rest = new REST({ version: '10' }).setToken(TOKEN);
+
 const commands = [];
 const commandFiles = fs.readdirSync(path.join(__dirname, 'commands')).filter(file => file.endsWith('.js'));
 
+// Pour stocker quels fichiers contiennent quel nom
+const nameToFiles = {};
+
 for (const file of commandFiles) {
-  const command = require(`./commands/${file}`);
-  if (!command.data || typeof command.data.toJSON !== 'function') {
-    console.warn(`⚠️ La commande '${file}' est invalide (pas de .data ou .toJSON). Elle est ignorée.`);
-    continue;
+  try {
+    const command = require(`./commands/${file}`);
+    if (command.data && typeof command.data.toJSON === 'function') {
+      const json = command.data.toJSON();
+      commands.push(json);
+
+      // On note dans quel fichier le nom est défini
+      if (!nameToFiles[json.name]) nameToFiles[json.name] = [];
+      nameToFiles[json.name].push(file);
+
+    } else {
+      console.warn(`⚠️ Ignoré : '${file}' (pas de .data ou .toJSON)`);
+    }
+  } catch (err) {
+    console.error(`❌ Erreur chargement '${file}' :`, err);
   }
-  commands.push(command.data.toJSON());
 }
 
-client.once('ready', async () => {
-  console.log(`✅ Connecté en tant que ${client.user.tag}`);
-  console.log(`🔍 Synchronisation des commandes sur ${client.guilds.cache.size} serveurs...`);
+// 🔍 Vérification des doublons avec fichiers associés
+const duplicates = Object.entries(nameToFiles)
+  .filter(([name, files]) => files.length > 1);
 
-  for (const guild of client.guilds.cache.values()) {
-    try {
-      // 🧹 Purge les anciennes commandes
-      await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guild.id), { body: [] });
-      console.log(`🧼 Anciennes commandes supprimées sur ${guild.name}`);
+if (duplicates.length > 0) {
+  console.error("❌ Doublons détectés :");
+  duplicates.forEach(([name, files]) => {
+    console.error(`  - Nom '${name}' utilisé dans : ${files.join(', ')}`);
+  });
+  process.exit(1);
+}
 
-      // 🚀 Déploie les nouvelles
-      await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guild.id), { body: commands });
-      console.log(`✅ Commandes déployées sur ${guild.name}`);
-    } catch (err) {
-      console.error(`❌ Erreur sur ${guild.name} (${guild.id}) :`, err);
-    }
-  }
-
-  // (Optionnel) Supprime les commandes globales si tu veux tout en local
+(async () => {
   try {
-    await rest.put(Routes.applicationCommands(CLIENT_ID), { body: [] });
-    console.log('🧹 Commandes GLOBAL supprimées.');
+    console.log(`📦 ${commands.length} commandes à déployer...`);
+
+    // Déploiement global
+    await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
+    console.log('✅ Commandes globales déployées !');
   } catch (err) {
-    console.error('❌ Erreur lors de la purge GLOBAL :', err);
+    console.error('❌ Erreur déploiement :', err.message || err);
+  } finally {
+    process.exit(0);
   }
-
-  console.log("🎉 Synchronisation terminée !");
-  process.exit(0);
-});
-
-client.login(TOKEN);
+})();

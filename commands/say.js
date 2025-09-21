@@ -8,10 +8,18 @@ module.exports = {
       option.setName('message')
         .setDescription('Le message à envoyer')
         .setRequired(true)
-    )
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages), // Permet seulement aux membres avec cette permission
+    ),
+    // ❌ PAS de .setDefaultMemberPermissions()
 
   async execute(interaction) {
+    // 🔐 Vérifie si l'utilisateur a la permission d'envoyer des messages en tant que bot
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ManageMessages)) {
+      return interaction.reply({
+        content: '❌ Tu n’as pas la permission d’utiliser cette commande.',
+        ephemeral: true
+      });
+    }
+
     const message = interaction.options.getString('message');
 
     await interaction.channel.send(message);

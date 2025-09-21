@@ -1,40 +1,48 @@
-const { SlashCommandBuilder, EmbedBuilder, PermissionsBitField } = require("discord.js");
-const { toggleEnabled } = require("../utils/xpMongo");
+const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName("setup-xp")
-    .setDescription("Activer ou désactiver le système d’XP sur ce serveur")
-    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild),
+    .setName('setup-xp')
+    .setDescription('⚡ Configure le système d’XP pour les membres'),
+    // ❌ PAS de .setDefaultMemberPermissions()
 
   async execute(interaction) {
-    const guildId = interaction.guild.id;
-
-    // Vérification des permissions (runtime)
-    if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) {
+    // 🔐 Vérifie si l'utilisateur est admin
+    if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
       return interaction.reply({
-        content: "❌ Tu n’as pas la permission `Gérer le serveur` pour utiliser cette commande.",
-        ephemeral: true,
+        content: '❌ Tu n’as pas la permission d’utiliser cette commande.',
+        ephemeral: true
       });
     }
 
-    // ✅ On attend la promesse MongoDB
-    const newState = await toggleEnabled(guildId);
-
+    // Embed explicatif
     const embed = new EmbedBuilder()
-      .setColor(newState ? 0x57F287 : 0xED4245)
-      .setTitle("⚙️ Système d’XP")
+      .setTitle('⚡ Configuration du système d’XP')
       .setDescription(
-        newState
-          ? "✅ Le système d’XP est maintenant **activé** sur ce serveur."
-          : "❌ Le système d’XP est maintenant **désactivé** sur ce serveur."
+        `Bienvenue dans le panneau de configuration XP !\n\n` +
+        `Clique sur le bouton correspondant à l’action souhaitée :\n\n` +
+        `▶️ **Activer** — Permet aux membres de gagner de l’XP\n` +
+        `⏸️ **Désactiver** — Empêche les gains d’XP\n\n` +
+        `Le système d’XP sera appliqué automatiquement à tous les salons textuels et vocaux activés.`
       )
-      .setFooter({
-        text: `Serveur : ${interaction.guild.name}`,
-        iconURL: interaction.guild.iconURL() || undefined
-      })
+      .setColor('Green')
+      .setFooter({ text: 'Système XP' })
       .setTimestamp();
 
-    await interaction.reply({ embeds: [embed], ephemeral: false });
+    // Boutons Activer / Désactiver
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('xp_enable')
+        .setLabel('▶️ Activer')
+        .setStyle(ButtonStyle.Success),
+      new ButtonBuilder()
+        .setCustomId('xp_disable')
+        .setLabel('⏸️ Désactiver')
+        .setStyle(ButtonStyle.Danger)
+    );
+
+    // Envoi du message
+    await interaction.reply({ content: '✅ Panneau de configuration XP envoyé !', ephemeral: true });
+    await interaction.channel.send({ embeds: [embed], components: [row] });
   }
 };

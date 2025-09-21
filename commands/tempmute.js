@@ -1,20 +1,28 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const ms = require('ms');
-const addLog = require('../utils/addLog'); // 🔥 Import du système de log
+const addLog = require('../utils/addLog');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('tempmute')
     .setDescription('⏳ Mute un membre temporairement.')
-    .addUserOption(option => 
+    .addUserOption(option =>
       option.setName('membre').setDescription('👤 Membre à mute').setRequired(true))
     .addStringOption(option =>
       option.setName('durée').setDescription('⏰ Durée (ex: 10m, 1h, 2d)').setRequired(true))
     .addStringOption(option =>
-      option.setName('raison').setDescription('✍️ Raison du mute').setRequired(false))
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers),
+      option.setName('raison').setDescription('✍️ Raison du mute').setRequired(false)),
+    // ❌ Pas de .setDefaultMemberPermissions → visible pour tous
 
   async execute(interaction, client) {
+    // 🔐 Vérification manuelle des permissions
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ModerateMembers)) {
+      return interaction.reply({
+        content: '🚫 Tu n’as pas la permission de mute des membres.',
+        ephemeral: true
+      });
+    }
+
     const member = interaction.options.getMember('membre');
     const durée = interaction.options.getString('durée');
     const reason = interaction.options.getString('raison') || 'Aucune raison fournie';
@@ -33,13 +41,13 @@ module.exports = {
           reason: '🔧 Création du rôle Muted automatique'
         });
 
-        interaction.guild.channels.cache.forEach(channel => {
-          channel.permissionOverwrites.create(mutedRole, {
+        for (const channel of interaction.guild.channels.cache.values()) {
+          await channel.permissionOverwrites.create(mutedRole, {
             SendMessages: false,
             Speak: false,
             Connect: false
           });
-        });
+        }
       } catch (err) {
         console.error(err);
         return interaction.reply({ content: '⚠️ Erreur lors de la création du rôle Muted.', ephemeral: true });
@@ -56,7 +64,6 @@ module.exports = {
 
     await interaction.reply({ content: `✅ ${member} a été mute temporairement pour **${durée}**.\n📄 Raison : **${reason}**` });
 
-    // 🔔 Log du mute temporaire
     const muteEmbed = new EmbedBuilder()
       .setColor('Grey')
       .setTitle('⏳ Membre temporairement mute')
@@ -79,7 +86,6 @@ module.exports = {
           await member.send(`🔊 Tu as été **unmute automatiquement** dans **${interaction.guild.name}** après **${durée}**.`);
         } catch {}
 
-        // 🔔 Log du unmute automatique
         const unmuteEmbed = new EmbedBuilder()
           .setColor('Green')
           .setTitle('🔊 Membre unmute automatiquement')

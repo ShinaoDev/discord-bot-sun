@@ -3,6 +3,7 @@ const UserXP = require("../models/UserXP");
 const addXP = require("../utils/addXP");
 const addLog = require("../utils/addLog");
 const GuildConfig = require("../models/GuildConfig");
+const GuildSettings = require("../models/GuildSettings");
 
 module.exports = {
   name: "voiceStateUpdate",
@@ -12,6 +13,12 @@ module.exports = {
     const client = member.client;
 
     if (member.user.bot) return;
+
+    // 🎯 Vérification si l'XP est activée
+    const settings = await GuildSettings.findOne({ guildId });
+    if (!settings || settings.enabled === false) {
+      return; // XP désactivée → on ne calcule rien
+    }
 
     const joined = !oldState.channelId && newState.channelId;
     const left = oldState.channelId && !newState.channelId;
@@ -53,6 +60,12 @@ module.exports = {
       const minutes = Math.floor(durationMs / 60000);
       if (minutes < 1) return;
 
+      // 🚫 Vérification salon AFK
+      if (settings.afkChannels.includes(oldState.channelId)) {
+        return; // pas d’XP si c’est un salon AFK
+      }
+
+      // 🎯 Gain XP vocale
       const xpGagné = minutes * 50;
       const levelUp = await addXP(member.id, guildId, xpGagné);
 

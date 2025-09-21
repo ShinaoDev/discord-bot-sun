@@ -1,21 +1,29 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
-const addLog = require('../utils/addLog'); // 🔥 Import du système de log
+const addLog = require('../utils/addLog');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('warn')
     .setDescription('⚠️ Avertir un membre avec une raison.')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
-    .addUserOption(option => 
+    .addUserOption(option =>
       option.setName('utilisateur')
-        .setDescription('Le membre à avertir')
+        .setDescription('👤 Le membre à avertir')
         .setRequired(true))
     .addStringOption(option =>
       option.setName('raison')
-        .setDescription('La raison de l\'avertissement')
+        .setDescription('📝 La raison de l\'avertissement')
         .setRequired(true)),
+    // ❌ Retiré : .setDefaultMemberPermissions(...) → visible pour tous
 
   async execute(interaction, client) {
+    // 🔐 Vérification manuelle des permissions
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ManageMessages)) {
+      return interaction.reply({
+        content: '🚫 Tu n’as pas la permission de gérer les messages.',
+        ephemeral: true
+      });
+    }
+
     const user = interaction.options.getUser('utilisateur');
     const reason = interaction.options.getString('raison');
 
@@ -25,27 +33,27 @@ module.exports = {
     }
 
     if (member.id === interaction.user.id) {
-      return interaction.reply({ content: '❌ Vous ne pouvez pas vous warn vous-même.', ephemeral: true });
+      return interaction.reply({ content: '❌ Tu ne peux pas t\'avertir toi-même.', ephemeral: true });
     }
 
     if (member.permissions.has(PermissionFlagsBits.Administrator)) {
-      return interaction.reply({ content: '❌ Impossible de warn un administrateur.', ephemeral: true });
+      return interaction.reply({ content: '❌ Impossible d\'avertir un administrateur.', ephemeral: true });
     }
 
-    // Envoi d'un MP au membre warn
+    // 📩 Envoi d'un MP au membre warn
     try {
-      await user.send(`⚠️ Vous avez reçu un avertissement sur **${interaction.guild.name}**.\n📝 Raison : ${reason}`);
+      await user.send(`⚠️ Tu as reçu un avertissement sur **${interaction.guild.name}**.\n📝 Raison : ${reason}`);
     } catch {
       console.log('❗ Impossible d’envoyer un MP au membre.');
     }
 
-    // Réponse visible par tous
+    // ✅ Réponse publique
     await interaction.reply({
       content: `✅ Warn pour ${user}\n⚠️ Raison : ${reason}`,
       ephemeral: false
     });
 
-    // 🔔 Log dans le salon de logs
+    // 📋 Log dans le salon de logs
     const embed = new EmbedBuilder()
       .setColor('Yellow')
       .setTitle('⚠️ Avertissement')

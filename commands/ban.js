@@ -12,10 +12,17 @@ module.exports = {
     .addStringOption(option =>
       option.setName('raison')
         .setDescription('Raison du ban')
-        .setRequired(false))
-    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers),
+        .setRequired(false)),
 
   async execute(interaction, client) {
+    // 🔐 Vérification manuelle des permissions
+    if (!interaction.member.permissions.has(PermissionFlagsBits.BanMembers)) {
+      return interaction.reply({
+        content: '🚫 Tu n’as pas les permissions pour utiliser cette commande.',
+        ephemeral: true
+      });
+    }
+
     const member = interaction.options.getUser('membre');
     const raison = interaction.options.getString('raison') || 'Aucune raison fournie';
 
@@ -30,10 +37,8 @@ module.exports = {
     }
 
     try {
-      // Envoi MP
       await member.send(`🔨 Tu as été banni du serveur **${interaction.guild.name}**.\n📝 Raison : ${raison}`).catch(() => {});
-
-      // Ban
+      
       await guildMember.ban({ reason: raison });
 
       await interaction.reply(`🔨 ${member.tag} a été banni.\n📝 Raison : ${raison}`);

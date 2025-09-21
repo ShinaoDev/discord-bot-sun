@@ -5,15 +5,23 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName("add-xp")
     .setDescription("Ajoute de l'XP à un utilisateur")
-    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
     .addUserOption(option =>
       option.setName("utilisateur").setDescription("Utilisateur à modifier").setRequired(true)
     )
     .addIntegerOption(option =>
       option.setName("xp").setDescription("Montant d'XP à ajouter").setRequired(true)
     ),
+    // ❌ Retiré : .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
 
   async execute(interaction) {
+    // 🔐 Vérification manuelle des permissions
+    if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) {
+      return interaction.reply({
+        content: "🚫 Tu n’as pas la permission de gérer l'XP.",
+        ephemeral: true
+      });
+    }
+
     const guildId = interaction.guild.id;
     const target = interaction.options.getUser("utilisateur");
     const xpAmount = interaction.options.getInteger("xp");

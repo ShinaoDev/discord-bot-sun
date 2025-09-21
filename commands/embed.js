@@ -4,7 +4,6 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName("embed")
     .setDescription("Crée un embed stylé avec texte, image, couleur et plus")
-    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageMessages)
     .addStringOption(option =>
       option.setName("texte").setDescription("Texte principal").setRequired(true)
     )
@@ -24,8 +23,14 @@ module.exports = {
       option.setName("footer").setDescription("Texte du pied de page").setRequired(false)
     ),
 
-  // ✅ Ne jamais mettre async en dehors de cet objet
   async execute(interaction) {
+    if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageMessages)) {
+      return interaction.reply({
+        content: "🚫 Tu n’as pas la permission de gérer les messages.",
+        ephemeral: true
+      });
+    }
+
     const titre = interaction.options.getString("titre");
     const texte = interaction.options.getString("texte");
     const image = interaction.options.getString("image");

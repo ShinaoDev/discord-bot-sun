@@ -1,59 +1,43 @@
-const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
-const addLog = require('../utils/addLog'); // 🔥 Import du système de log
+const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('kick')
-    .setDescription('Expulse un membre du serveur.')
+    .setDescription('👢 Expulse un membre du serveur')
     .addUserOption(option =>
       option.setName('membre')
         .setDescription('Le membre à expulser')
-        .setRequired(true))
+        .setRequired(true)
+    )
     .addStringOption(option =>
       option.setName('raison')
-        .setDescription('Raison de l\'expulsion')
-        .setRequired(false))
-    .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers),
+        .setDescription('Raison du kick')
+        .setRequired(false)
+    ),
 
-  async execute(interaction, client) {
-    const member = interaction.options.getUser('membre');
-    const raison = interaction.options.getString('raison') || 'Aucune raison fournie';
-
-    const guildMember = interaction.guild.members.cache.get(member.id);
-
-    if (!guildMember) {
-      return interaction.reply({ content: "❌ Membre introuvable sur ce serveur.", ephemeral: true });
+  async execute(interaction) {
+    // 🔐 Vérifie si l'utilisateur a la permission KickMembers
+    if (!interaction.member.permissions.has(PermissionFlagsBits.KickMembers)) {
+      return interaction.reply({
+        content: '🚫 Tu n’as pas les permissions pour utiliser cette commande.',
+        ephemeral: true
+      });
     }
 
-    if (!guildMember.kickable) {
-      return interaction.reply({ content: "❌ Je ne peux pas expulser ce membre.", ephemeral: true });
+    const target = interaction.options.getUser('membre');
+    const member = interaction.guild.members.cache.get(target.id);
+    const reason = interaction.options.getString('reason') || 'Aucune raison spécifiée';
+
+    if (!member) {
+      return interaction.reply({ content: '❌ Membre introuvable.', ephemeral: true });
     }
 
     try {
-      // Envoi MP
-      await member.send(`👢 Tu as été expulsé du serveur **${interaction.guild.name}**.\n📝 Raison : ${raison}`).catch(() => {});
-
-      // Kick
-      await guildMember.kick(raison);
-
-      await interaction.reply(`👢 ${member.tag} a été expulsé.\n📝 Raison : ${raison}`);
-
-      // 🔔 Log dans le salon de logs
-      const embed = new EmbedBuilder()
-        .setColor('Orange')
-        .setTitle('👢 Membre expulsé')
-        .addFields(
-          { name: '👤 Membre', value: `${member.tag} (${member.id})`, inline: true },
-          { name: '🛡️ Modérateur', value: `${interaction.user.tag}`, inline: true },
-          { name: '📝 Raison', value: raison }
-        )
-        .setThumbnail(member.displayAvatarURL())
-        .setTimestamp();
-
-      await addLog(interaction.guild.id, client, embed);
+      await member.kick(reason);
+      await interaction.reply(`✅ ${target.tag} a été expulsé.\n📄 Raison : ${reason}`);
     } catch (error) {
       console.error(error);
-      await interaction.reply({ content: "❌ Une erreur est survenue lors de l'expulsion.", ephemeral: true });
+      await interaction.reply({ content: '❌ Impossible d’expulser ce membre.', ephemeral: true });
     }
-  },
+  }
 };

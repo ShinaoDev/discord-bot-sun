@@ -71,6 +71,34 @@ async function isEnabled(guildId) {
   return settings?.enabled || false;
 }
 
+// 🔹 Basculer un salon vocal comme AFK
+async function toggleAfkChannel(guildId, channelId) {
+  let settings = await GuildSettings.findOne({ guildId });
+
+  if (!settings) {
+    settings = new GuildSettings({ guildId, enabled: true, afkChannels: [] });
+  }
+
+  let added = false;
+
+  if (settings.afkChannels.includes(channelId)) {
+    settings.afkChannels = settings.afkChannels.filter(id => id !== channelId);
+    added = false;
+  } else {
+    settings.afkChannels.push(channelId);
+    added = true;
+  }
+
+  await settings.save();
+  return { added };
+}
+
+// 🔹 Récupérer la liste des salons AFK
+async function getAfkChannels(guildId) {
+  const settings = await GuildSettings.findOne({ guildId });
+  return settings?.afkChannels || [];
+}
+
 module.exports = {
   getUserXP,
   addXP,
@@ -78,5 +106,7 @@ module.exports = {
   setXP,
   getLevel,
   toggleEnabled,
-  isEnabled // ← Ajouté ici pour corriger ton erreur
+  isEnabled,
+  toggleAfkChannel,
+  getAfkChannels
 };

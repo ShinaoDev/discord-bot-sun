@@ -4,8 +4,7 @@ const GuildConfig = require("../models/GuildConfig");
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("setup-xp-reward")
-    .setDescription("Définit le salon où seront envoyés les messages de level-up")
-    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
+    .setDescription("🎯 Définit le salon où seront envoyés les messages de level-up")
     .addChannelOption(option =>
       option
         .setName("salon")
@@ -13,8 +12,17 @@ module.exports = {
         .setRequired(true)
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
     ),
+    // ❌ Retiré : .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild)
 
   async execute(interaction) {
+    // 🔐 Vérification manuelle des permissions
+    if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) {
+      return interaction.reply({
+        content: "🚫 Tu n’as pas la permission de gérer le serveur pour l’utiliser.",
+        ephemeral: true,
+      });
+    }
+
     const channel = interaction.options.getChannel("salon");
 
     if (!channel || !(channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)) {
@@ -42,7 +50,7 @@ module.exports = {
     } catch (err) {
       console.error("❌ Erreur MongoDB :", err);
       await interaction.reply({
-        content: "Une erreur est survenue lors de la configuration du salon XP.",
+        content: "❌ Une erreur est survenue lors de la configuration du salon XP.",
         ephemeral: true,
       });
     }

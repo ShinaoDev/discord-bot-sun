@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
 const giveawayManager = require("../utils/giveawayManager");
 
 module.exports = {
@@ -42,8 +42,17 @@ module.exports = {
             .setRequired(true)
         )
     ),
+    // ❌ PAS de .setDefaultMemberPermissions()
 
   async execute(interaction) {
+    // 🔐 Vérifie si l'utilisateur a la permission de gérer le serveur
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({
+        content: "🚫 Tu n’as pas les permissions nécessaires pour utiliser cette commande.",
+        ephemeral: true
+      });
+    }
+
     const sub = interaction.options.getSubcommand();
 
     if (sub === "start") {

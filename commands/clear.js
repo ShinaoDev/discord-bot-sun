@@ -1,19 +1,24 @@
-// commands/clear.js
 const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('clear')
-    .setDescription('Supprime tous les messages du salon en recréant le salon à l’identique.'),
+    .setDescription('🧹 Supprime tous les messages du salon en recréant le salon à l’identique.'),
+    // ❌ Pas de .setDefaultMemberPermissions() → visible par tous
+
   async execute(interaction) {
+    // 🔐 Vérification manuelle des permissions
     if (!interaction.member.permissions.has(PermissionsBitField.Flags.ManageChannels)) {
-      return interaction.reply({ content: '❌ Vous n\'avez pas la permission de gérer les salons.', ephemeral: true });
+      return interaction.reply({
+        content: '🚫 Tu n’as pas la permission de gérer les salons.',
+        ephemeral: true
+      });
     }
 
     const channel = interaction.channel;
     const guild = interaction.guild;
 
-    await interaction.reply({ content: 'Suppression en cours, merci de patienter...', ephemeral: true });
+    await interaction.reply({ content: '🧹 Suppression en cours, merci de patienter...', ephemeral: true });
 
     try {
       // Cloner le salon
@@ -33,7 +38,7 @@ module.exports = {
       await clonedChannel.setPosition(clonedChannel.position);
 
       // Envoyer un message de confirmation dans le nouveau salon
-      clonedChannel.send('Salon nettoyé avec succès !');
+      clonedChannel.send('✅ Salon nettoyé avec succès !');
 
     } catch (error) {
       console.error(error);
